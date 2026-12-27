@@ -23,19 +23,38 @@ from packaging.version import Version
 from packaging import version
 from queue import Queue
 
-# Keep package imports relative and support running util.py directly.
-# 包内使用相对导入，直接运行脚本时从同目录导入。
+# Use the sibling module even when util.py is loaded by its file path.
+# 按文件路径加载util.py时也只使用同目录的library_paths.py。
 if __package__:
     from .library_paths import norm_pkg, resolve_pkg_dir, norm_ver, get_library_paths, resolve_library_source_path
 else:
-    try:
-        from library_paths import norm_pkg, resolve_pkg_dir, norm_ver, get_library_paths, resolve_library_source_path
-    except ModuleNotFoundError as exc:
-        if exc.name != 'library_paths':
-            raise
-        # runpy.run_path may expose only the project root.
-        # 通过runpy.run_path加载时，搜索路径可能只包含项目根目录。
-        from utils.library_paths import norm_pkg, resolve_pkg_dir, norm_ver, get_library_paths, resolve_library_source_path
+    import importlib.util as _import_util
+    import sys as _sys
+
+    # For a flat import, check the cached module or its origin before importing it.
+    # 裸导入util时先核对缓存模块或待加载文件的位置，避免误用外部同名模块。
+    _sibling = os.path.join(os.path.dirname(__file__), 'library_paths.py')
+    _origin = None
+    if __name__ == 'util':
+        if 'library_paths' in _sys.modules:
+            _origin = getattr(_sys.modules['library_paths'], '__file__', None)
+        else:
+            _origin = getattr(_import_util.find_spec('library_paths'), 'origin', None)
+
+    if _origin == _sibling:
+        import library_paths as _paths
+    else:
+        # Keep the caller's module name for pickle references.
+        # 按路径加载时沿用调用方指定的模块名，保留pickle引用。
+        _spec = _import_util.spec_from_file_location(__name__, _sibling)
+        _paths = _import_util.module_from_spec(_spec)
+        _spec.loader.exec_module(_paths)
+
+    norm_pkg = _paths.norm_pkg
+    resolve_pkg_dir = _paths.resolve_pkg_dir
+    norm_ver = _paths.norm_ver
+    get_library_paths = _paths.get_library_paths
+    resolve_library_source_path = _paths.resolve_library_source_path
 
 
 
