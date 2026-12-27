@@ -1,3 +1,15 @@
+## @file main.py
+#  PCREQ's main function entry
+#
+#
+#  Check project compatibility with the target library, solve version
+#  constraints, resolve code conflicts and complete the requirements.
+#  Write the inferred requirements and the analysis log to report/.
+#  检查项目与目标库的兼容性，求解版本约束，消解代码冲突并补全依赖。
+#  将推断的依赖配置和分析日志写入report/目录。
+
+
+
 import argparse
 import json
 import logging
@@ -11,10 +23,12 @@ from call_graph.get_FDG import get_FDG_from_requirements, get_sub_graph, setup_p
 from code_compat.non_target_library_conflict import setup_path_3
 from code_compat.target_library_conflict import is_target_library_code_conflict, setup_path_2
 from extraction.getCall import get_all_used_api
+from utils.library_paths import build_knowledge_prefixes
 from utils.util import compare_version, get_library_call_module, get_library_paths, get_proj_dependency_from_requirements, load_config, remove_invalid_versions, save_dict_to_file, setup_logging, update_project_dependencies
 from ver_change.version_change import resolve_conflict, setup_path_5
 from ver_compat.constraint_solver import solving_constraints
 from ver_compat.get_ver_and_constraint import get_available_version, get_compatibility_dict, get_new_lib, remove_redundant_dependencies, setup_path_4
+
 
 if (platform.system() == 'Windows'):
     slash = "\\"
@@ -126,15 +140,24 @@ def finalize_and_save_requirements(target_proj_dependency, sub_graph, compatibil
     return clean_deps
 
 
+## Infer project requirements for the requested library upgrade
+## 针对指定的库升级推断项目依赖
+#
+#  @param config Project and library configuration
+#  @param options Keep the requested version on a project API conflict in PCART mode
 def run_upgrade_process(config, options):
     target_project, target_library, target_version = prepare_environment(config)
     python_version = config["pythonVersion"]
     start_requirements_path = config["requirementsPath"]
-    knowledge_path = config["knowledgePath"].rstrip("/")
 
-    library_path_prefix = f"{knowledge_path}/libraries/"
-    version_path_prefix = knowledge_path
-    setup_path(library_path_prefix, f"{knowledge_path}/version_constraint/", version_path_prefix, f"{knowledge_path}/library_api/")
+    # The inference entry adds the slash when it opens the version index.
+    # 推断入口在读取版本索引时再补斜杠，版本前缀本身不带尾斜杠。
+    knowledge_path = config["knowledgePath"].rstrip("/")
+    library_path_prefix, constraint_path_prefix, version_path_prefix, api_path_prefix = build_knowledge_prefixes(
+        f"{knowledge_path}/", version_path_prefix=knowledge_path
+    )
+    setup_path(library_path_prefix, constraint_path_prefix, version_path_prefix, api_path_prefix)
+
     target_library_call_module = get_library_call_module(target_library)
 
     start_proj_dependency = get_proj_dependency_from_requirements(start_requirements_path)

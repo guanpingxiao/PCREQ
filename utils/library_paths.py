@@ -1,9 +1,11 @@
 ## @package library_paths
-#  Resolve library names, versions and source directories
+#  Resolve library names, versions and knowledge base paths
 #
 #  Normalize package names and versions for knowledge base lookups.
 #  Check legacy directory names and locate the source of a call module.
+#  Build the directory prefixes shared by inference and acquisition.
 #  查询知识库时规范化包名和版本号，检查旧版目录名并定位调用模块的源码。
+#  构造依赖推断和知识采集共用的目录前缀。
 #
 #  保留旧知识库的下划线目录和_core源码目录的查找规则
 
@@ -107,3 +109,18 @@ def resolve_library_source_path(library_path_prefix, lib, version, call_module):
     if os.path.isdir(core_candidate):
         return core_candidate
     return f"{version_root}/{call_module}"
+
+
+## Build the knowledge base prefixes in setup_path argument order
+## 按setup_path的参数顺序构造知识库路径前缀
+#
+#  @param base Knowledge base path with a trailing slash
+#  @param version_path_prefix Version index prefix supplied by the entry point
+#  @return Source, constraint, version and API prefixes
+def build_knowledge_prefixes(base, version_path_prefix):
+    return (
+        f"{base}libraries/",
+        f"{base}version_constraint/",
+        version_path_prefix,
+        f"{base}library_api/"
+    )

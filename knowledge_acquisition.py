@@ -1,3 +1,14 @@
+## @file knowledge_acquisition.py
+#  Build the knowledge base for Python library upgrades
+#  构建Python第三方库升级所需的知识库
+#
+#  Read the project configuration, collect compatible library versions
+#  and source files, and extract API definitions for candidate versions.
+#  读取项目配置，收集兼容的库版本和源码，并提取候选版本的API定义。
+#  Run command: python knowledge_acquisition.py --config config.json
+
+
+
 import argparse
 import ast
 import fcntl
@@ -25,7 +36,10 @@ from extraction.getCall import get_all_used_api
 from extraction.lib_module_and_package_extraction import get_python_modules_and_packages_from_dir, get_python_modules_and_packages_from_init
 from extraction.library_api_and_module import extract_from_directory
 from utils.kb_report import append_status as kb_append_status, generate as kb_report_generate
+from utils.library_paths import build_knowledge_prefixes
 from utils.util import cleanup_temp_files, detect_call_modules, get_library_call_module, get_proj_dependency_from_requirements, is_version_compat, load_config, norm_pkg, norm_ver, rename_core_keys, resolve_pkg_dir, shortenPath
+
+
 
 if (platform.system() == 'Windows'):
     slash = "\\"
@@ -1360,11 +1374,13 @@ if __name__ == '__main__':
     target_version = config["targetVersion"]
     python_version = config["pythonVersion"]
     start_requirements_path = config["requirementsPath"]
+
+    # The acquisition entry appends the index filename directly to the version prefix.
+    # 采集入口直接拼接版本索引文件名，版本前缀保留尾斜杠。
     knowledge_path = config["knowledgePath"].rstrip("/") + "/"
-    library_path_prefix = f"{knowledge_path}libraries/"
-    constraint_path_prefix = f"{knowledge_path}version_constraint/"
-    version_path_prefix = f"{knowledge_path}"
-    api_path_prefix = f"{knowledge_path}library_api/"
+    library_path_prefix, constraint_path_prefix, version_path_prefix, api_path_prefix = build_knowledge_prefixes(
+        knowledge_path, version_path_prefix=f"{knowledge_path}"
+    )
     setup_path(library_path_prefix, constraint_path_prefix, version_path_prefix, api_path_prefix)
 
     # auto-create knowledge directories
