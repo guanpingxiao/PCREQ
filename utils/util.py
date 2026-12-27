@@ -1,3 +1,15 @@
+## @package util
+#  Provide shared utilities for dependency and source code analysis
+#
+#
+#  Load configuration, set up logging, read and write requirements,
+#  parse Python source files and shorten API paths. Re-export library
+#  name, version and source path helpers for existing callers.
+#  加载配置、设置日志、读写依赖文件、解析Python源码并缩短API路径。
+#  保留库名、版本号和源码路径相关函数的原有导入方式。
+
+
+
 import os
 import re
 import ast
@@ -11,45 +23,27 @@ from packaging.version import Version
 from packaging import version
 from queue import Queue
 
+# Keep package imports relative and support running util.py directly.
+# 包内使用相对导入，直接运行脚本时从同目录导入。
+if __package__:
+    from .library_paths import norm_pkg, resolve_pkg_dir, norm_ver, get_library_paths, resolve_library_source_path
+else:
+    try:
+        from library_paths import norm_pkg, resolve_pkg_dir, norm_ver, get_library_paths, resolve_library_source_path
+    except ModuleNotFoundError as exc:
+        if exc.name != 'library_paths':
+            raise
+        # runpy.run_path may expose only the project root.
+        # 通过runpy.run_path加载时，搜索路径可能只包含项目根目录。
+        from utils.library_paths import norm_pkg, resolve_pkg_dir, norm_ver, get_library_paths, resolve_library_source_path
+
+
+
 if (platform.system() == 'Windows'):
     slash = "\\"
 else:
     slash = r"/"
 
-
-def norm_pkg(name):
-    """PEP 503 package name normalization: lowercase, underscores to hyphens."""
-    return name.lower().replace('_', '-')
-
-
-def resolve_pkg_dir(pkg, *prefixes):
-    """Return the directory name for *pkg*, trying PEP 503 norm first, then
-    underscore fallback when an old-KB directory exists under any of *prefixes*.
-    """
-    norm = norm_pkg(pkg)
-    alt = pkg.lower().replace('-', '_')
-    if alt == norm:
-        return norm
-    for prefix in prefixes:
-        if os.path.isdir(f"{prefix}{alt}/") or os.path.isdir(f"{prefix}{alt}"):
-            return alt
-    return norm
-
-
-def norm_ver(ver):
-    """Normalize a version string via PEP 440.
-
-    Strips leading zeros in release segments (e.g. '0.2.2.09' -> '0.2.2.9').
-    Preserves pre-release labels, local version labels, and legacy versions.
-    Falls back to the original string if parsing fails.
-    """
-    try:
-        return str(Version(ver))
-    except Exception:
-        try:
-            return str(version.parse(ver))
-        except Exception:
-            return ver
 
 
 def get_tree_with_feature_version(filename, feature_version=None):
@@ -73,6 +67,7 @@ def get_tree_with_feature_version(filename, feature_version=None):
     return tree
 
 
+
 def get_path_by_extension(root_dir, flag='.py'):
     paths = []
     for root, dirs, files in os.walk(root_dir):
@@ -86,6 +81,7 @@ def get_path_by_extension(root_dir, flag='.py'):
     return paths
 
 
+
 def find_setup_path(dir_path):
     """
     在指定目录及其子目录中查找setup.py文件。
@@ -95,6 +91,7 @@ def find_setup_path(dir_path):
         if 'setup.py' in files:
             return os.path.join(root, 'setup.py')
     return None
+
 
 
 def find_requirements_path(dir_path):
@@ -107,6 +104,7 @@ def find_requirements_path(dir_path):
         if 'requirements.txt' in files:
             return os.path.join(root, 'requirements.txt')
     return None
+
 
 
 def is_version_compat(proj_cons, lib_cons):
@@ -144,6 +142,7 @@ def is_version_compat(proj_cons, lib_cons):
         return False
 
 
+
 def compare_version(version1, version2):
     v1 = version.parse(version1)
 
@@ -155,11 +154,13 @@ def compare_version(version1, version2):
         return False
 
 
+
 def list_to_dict(package_and_cons):
     package_and_cons_dict = {}
     for i in package_and_cons:
         package_and_cons_dict[i[0]] = i[1]
     return package_and_cons_dict
+
 
 
 class FunctionDefExtractor(ast.NodeVisitor):
@@ -172,6 +173,7 @@ class FunctionDefExtractor(ast.NodeVisitor):
         self.generic_visit(node)
 
 
+
 def extract_function_defs_from_file(file_path):
     with open(file_path, "r", encoding="utf-8") as file:
         file_content = file.read()
@@ -182,6 +184,7 @@ def extract_function_defs_from_file(file_path):
     extractor.visit(tree)
 
     return extractor.function_names
+
 
 
 def extract_classes_from_file(file_path):
@@ -206,6 +209,7 @@ def extract_classes_from_file(file_path):
     return classes
 
 
+
 def get_library_call_module(library):
     module_map = {
         'scikit-learn': 'sklearn',
@@ -227,6 +231,7 @@ def get_library_call_module(library):
     return module_map.get(library, library)
 
 
+
 def _dedup_roots(entries):
     """Extract first path component from *entries* and return unique roots."""
     result = []
@@ -237,6 +242,7 @@ def _dedup_roots(entries):
             seen.add(root)
             result.append(root)
     return result
+
 
 
 def _merge_roots(all_entries):
@@ -250,6 +256,7 @@ def _merge_roots(all_entries):
                 seen.add(root)
                 result.append(root)
     return result
+
 
 
 def _match_package_name(all_entries, suffix, package_name):
@@ -272,6 +279,7 @@ def _match_package_name(all_entries, suffix, package_name):
             if e.split('/')[0].replace("-", "_") == norm_pkg:
                 return _dedup_roots(entries)
     return None
+
 
 
 def detect_call_modules(target_dir, package_name=None):
@@ -356,6 +364,7 @@ def detect_call_modules(target_dir, package_name=None):
     return modules
 
 
+
 def transform_and_remove_last_segment(input_str):
     # 将点号替换为斜杠
     transformed_str = input_str.replace('.', '/')
@@ -368,6 +377,7 @@ def transform_and_remove_last_segment(input_str):
     return transformed_str
 
 
+
 def getAst(filePath, strFlag=0):  # 若strFlag=1,则表明传进来的是一个api，而不是一个路径
     if strFlag == 0:
         with open(filePath, 'r') as f:
@@ -378,6 +388,7 @@ def getAst(filePath, strFlag=0):  # 若strFlag=1,则表明传进来的是一个a
     return root
 
 
+
 def find_init_files(directory):
     init_files = []
     for root, dirs, files in os.walk(directory):
@@ -386,6 +397,7 @@ def find_init_files(directory):
             init_files.append(os.path.join(root, '__init__.py'))
     init_files.reverse()
     return init_files
+
 
 
 class FromImport(ast.NodeVisitor):
@@ -421,6 +433,7 @@ class FromImport(ast.NodeVisitor):
                     self._importDict[key] = dic['alias']
                 else:
                     self._importDict[key] = dic['name']
+
 
 
 # 通过解析__init__.py,把源码中的部分API路径缩短
@@ -525,11 +538,13 @@ def shortenPath(api_dict, library, version, library_path_prefix, source_module=N
     return _clean_keys
 
 
+
 def load_config(config_path):
     # config文件是一个JSON格式文件
     with open(f"./configure/{config_path}", 'r') as file:
         config = json.load(file)
     return config
+
 
 
 # 配置日志，输出到文件和控制台
@@ -556,6 +571,7 @@ def setup_logging(log_filename):
     logger.addHandler(console_handler)
 
 
+
 def save_dict_to_file(d, filename='output.txt'):
     # 格式化字典
     formatted_output = '\n'.join([f"{key}=={value}" for key, value in sorted(d.items())])
@@ -563,6 +579,7 @@ def save_dict_to_file(d, filename='output.txt'):
     # 将格式化后的内容写入文件
     with open(filename, 'w') as file:
         file.write(formatted_output)
+
 
 
 def split_packname_and_cons(line):
@@ -585,6 +602,7 @@ def split_packname_and_cons(line):
     return res
 
 
+
 def get_proj_dependency_from_requirements(file_path):
     requirements_dict = {}
     with open(file_path, 'r') as file:
@@ -600,11 +618,13 @@ def get_proj_dependency_from_requirements(file_path):
     return requirements_dict
 
 
+
 def remove_invalid_versions(dependency):
     return {
         pkg: ver
         for pkg, ver in dependency.items() if ver not in ["0.0.0", "0.0", "0"]
     }
+
 
 
 def update_project_dependencies(target_proj_dependency, res):
@@ -615,25 +635,6 @@ def update_project_dependencies(target_proj_dependency, res):
             target_proj_dependency[pkg] = ver
     return target_proj_dependency
 
-
-def get_library_paths(library_path_prefix, target_library, version, call_module):
-    return resolve_library_source_path(library_path_prefix, target_library, version, call_module)
-
-
-def resolve_library_source_path(library_path_prefix, lib, version, call_module):
-    """Return actual source root for API extraction.
-
-    If {call_module}_core/ exists under the version root, use it
-    (e.g. tensorflow_core/ for TF 1.15/2.0/2.1). Otherwise fall back
-    to {call_module}/ (old KB, already merged; or non-TF packages).
-    """
-    norm_lib = resolve_pkg_dir(lib, library_path_prefix)
-    norm_ver_name = norm_ver(version)
-    version_root = f"{library_path_prefix}{norm_lib}/{norm_lib}{norm_ver_name}"
-    core_candidate = f"{version_root}/{call_module}_core"
-    if os.path.isdir(core_candidate):
-        return core_candidate
-    return f"{version_root}/{call_module}"
 
 
 def add_public_api_aliases(api_dict, source_module, public_module):
@@ -659,6 +660,7 @@ def add_public_api_aliases(api_dict, source_module, public_module):
             if alias not in new_dict:
                 new_dict[alias] = value
     return new_dict
+
 
 
 def rename_core_keys(obj, call_module):
@@ -692,6 +694,7 @@ def rename_core_keys(obj, call_module):
         else:
             new_dict[k] = v
     return new_dict
+
 
 
 def cleanup_temp_files():
